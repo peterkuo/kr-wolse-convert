@@ -55,3 +55,11 @@ node tools/prepare-preview.mjs
 node --test tools/verify.mjs
 node tools/preview.mjs
 ```
+
+## GitHub 發布紀錄（GH 發布員）
+- **發布時間**：2026-12-26T08:48:47.600Z
+- **GitHub 儲存庫**：https://github.com/peterkuo/kr-wolse-convert（Public，分支 `main`）
+- **Pages 來源**：`main` 根目錄（`/`）
+- **正式網址**：https://peterkuo.github.io/kr-wolse-convert/
+- **發布版號**：v001
+- **公關佇列**：已透過 `publish-app.mjs kr-wolse-convert --sync --queue` 投遞至 `webApps` 待合批收錄。
