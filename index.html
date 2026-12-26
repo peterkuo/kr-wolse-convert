@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f5f3ec">
+  <meta name="description" content="Korea Jeonse-to-Wolse statutory conversion rate calculator (base rate + 2%) and Jeonse loan vs. monthly rent cost comparison. 100% offline.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Korea Jeonse–Wolse Converter">
+  <meta property="og:description" content="Convert between Jeonse deposit and monthly Wolse rent using South Korea's statutory conversion rate cap and compare against loan interest.">
+  <title>Korea Jeonse–Wolse Converter</title>
+  <!-- web:head -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./version.js"></script>
+  <script defer src="./locales.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./site.js"></script>
+  <script defer src="./download.js"></script>
+  <script defer src="./versions.js"></script>
+  <!-- /web:head -->
+</head>
+<body>
+  <main>
+    <header>
+      <div class="brand-wrap">
+        <div class="title-row">
+          <strong id="appTitle" data-text="appTitle">Jeonse–Wolse Converter</strong>
+          <span class="region-pill" dir="ltr" data-text="regionBadge">KR</span>
+        </div>
+        <div class="meta-row" dir="ltr">
+          <small id="version"></small>
+          <small class="byline">by TaiOne</small>
+        </div>
+      </div>
+      <div class="header-actions">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <div id="errorBanner" class="error-banner" hidden role="alert">
+      <span data-text="errorNotice">An unexpected error occurred.</span>
+      <button id="btnRecover" type="button" data-text="errorRecover">Reset &amp; Reload</button>
+    </div>
+
+    <div class="toolbar">
+      <div class="mode-bar" role="tablist" aria-label="Mode">
+        <button id="modeJ2W" type="button" role="tab" aria-selected="true" data-text="modeJ2W">Jeonse → Wolse</button>
+        <button id="modeW2J" type="button" role="tab" aria-selected="false" data-text="modeW2J">Wolse → Jeonse</button>
+      </div>
+      <div class="util-bar">
+        <button id="btnExample" type="button" class="ghost-btn" data-text="example">Example</button>
+        <button id="btnReset" type="button" class="ghost-btn" data-text="reset">Reset</button>
+      </div>
+    </div>
+
+    <div class="workspace">
+      <section class="card inputs-card" aria-label="Inputs">
+        <div id="jeonseField" class="field">
+          <label for="jeonseInput" data-text="jeonseDepositLabel">Full Jeonse Deposit</label>
+          <div class="input-wrap">
+            <input id="jeonseInput" type="number" inputmode="decimal" min="0" max="10000000" step="100" value="30000">
+            <span class="unit" data-text="unitMan">10K ₩</span>
+          </div>
+          <div id="jeonseSub" class="field-sub" dir="ltr"></div>
+        </div>
+
+        <div id="depositField" class="field">
+          <label for="depositInput" data-text="wolseDepositLabel">Wolse Deposit</label>
+          <div class="input-wrap">
+            <input id="depositInput" type="number" inputmode="decimal" min="0" max="10000000" step="100" value="5000">
+            <span class="unit" data-text="unitMan">10K ₩</span>
+          </div>
+          <div id="depositSub" class="field-sub" dir="ltr"></div>
+        </div>
+
+        <div id="rentField" class="field" hidden>
+          <label for="rentInput" data-text="monthlyRentLabel">Monthly Rent (Wolse)</label>
+          <div class="input-wrap">
+            <input id="rentInput" type="number" inputmode="decimal" min="0" max="100000" step="1" value="110">
+            <span class="unit" data-text="unitMan">10K ₩</span>
+          </div>
+          <div id="rentSub" class="field-sub" dir="ltr"></div>
+        </div>
+
+        <div id="refJeonseField" class="field" hidden>
+          <label for="refJeonseInput" data-text="refJeonseLabel">Reference Jeonse (Optional)</label>
+          <div class="input-wrap">
+            <input id="refJeonseInput" type="number" inputmode="decimal" min="0" max="10000000" step="100" value="30000">
+            <span class="unit" data-text="unitMan">10K ₩</span>
+          </div>
+          <div id="refJeonseSub" class="field-sub"></div>
+        </div>
+
+        <div class="rates-grid">
+          <div class="field">
+            <label for="baseRateInput" data-text="baseRateLabel">BOK Base Rate</label>
+            <div class="input-wrap">
+              <input id="baseRateInput" type="number" inputmode="decimal" min="0" max="20" step="0.25" value="3.25">
+              <span class="unit" data-text="unitPercent">%</span>
+            </div>
+            <div id="capFormula" class="field-sub"></div>
+          </div>
+
+          <div class="field">
+            <div class="label-row">
+              <label for="convRateInput" data-text="convRateLabel">Conversion Rate</label>
+              <button id="btnApplyCap" type="button" class="mini-btn" data-text="applyCap">Use Cap</button>
+            </div>
+            <div class="input-wrap">
+              <input id="convRateInput" type="number" inputmode="decimal" min="0" max="30" step="0.05" value="5.25">
+              <span class="unit" data-text="unitPercent">%</span>
+            </div>
+            <div id="convRateSub" class="field-sub"></div>
+          </div>
+
+          <div class="field field-wide">
+            <label for="loanRateInput" data-text="loanRateLabel">Jeonse Loan / Opportunity Rate</label>
+            <div class="input-wrap">
+              <input id="loanRateInput" type="number" inputmode="decimal" min="0" max="30" step="0.05" value="3.80">
+              <span class="unit" data-text="unitPercent">%</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card results-card" aria-label="Results">
+        <div class="hero-box">
+          <div id="heroLabel" class="eyebrow">Converted Monthly Rent</div>
+          <div class="hero-main">
+            <output id="heroValue" class="hero-value" dir="ltr">0</output>
+          </div>
+          <div id="heroSub" class="hero-sub"></div>
+          <div id="capStatus" class="cap-status"></div>
+        </div>
+
+        <div class="compare-box">
+          <div class="compare-head">
+            <strong data-text="compareTitle">Jeonse Loan Interest vs. Wolse</strong>
+            <span id="compareDiffHint" class="muted-small"></span>
+          </div>
+          <div class="bar-item">
+            <div class="bar-meta">
+              <span data-text="compareJeonse">Keep Jeonse (Loan Interest)</span>
+              <strong id="costJeonse" class="num" dir="ltr">0</strong>
+            </div>
+            <div class="bar-track"><div id="barJeonse" class="bar-fill bar-jeonse"></div></div>
+          </div>
+          <div class="bar-item">
+            <div class="bar-meta">
+              <span data-text="compareWolse">Switch to Wolse (Rent)</span>
+              <strong id="costWolse" class="num" dir="ltr">0</strong>
+            </div>
+            <div class="bar-track"><div id="barWolse" class="bar-fill bar-wolse"></div></div>
+          </div>
+          <div id="verdictBanner" class="verdict-banner"></div>
+          <div id="breakevenLine" class="breakeven-line"></div>
+        </div>
+
+        <button id="btnShare" type="button" class="primary-btn" data-text="shareResult">Copy &amp; Share Summary</button>
+        <p class="disclaimer" data-text="disclaimer"></p>
+      </section>
+    </div>
+  </main>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" aria-label="Close">×</button>
+    </form>
+    <section class="help-section">
+      <h3 data-text="helpRegionTitle">Region &amp; Scope</h3>
+      <p id="helpRegionBody" data-rich="helpRegionBody"></p>
+      <h3 data-text="helpFormulaTitle">Statutory Formula</h3>
+      <p id="helpFormulaBody" data-rich="helpFormulaBody"></p>
+      <h3 data-text="helpLoanTitle">Loan vs. Wolse Comparison</h3>
+      <p id="helpLoanBody" data-rich="helpLoanBody"></p>
+      <h3 data-text="helpDisclaimerTitle">Disclaimer</h3>
+      <p id="helpDisclaimerBody" data-rich="helpDisclaimerBody"></p>
+    </section>
+    <!-- web:install -->
+    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+    <p data-text="browserUpdates"></p>
+    <span id="updateStatus" role="status"></span>
+    <a id="offline" href="./offline.html" download="kr-wolse-convert.html">
+      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+    </a>
+    <p data-text="downloadHelp"></p>
+    <details id="versions">
+      <summary data-text="pastTitle">Version history</summary>
+      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+      <p data-text="pastHint"></p>
+      <p id="versionNotice" role="status" hidden></p>
+      <ul id="pastVersions"></ul>
+      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+    </details>
+    <h3>iPhone / iPad</h3>
+    <p data-text="installApple"></p>
+    <h3>Android</h3>
+    <p data-text="installAndroid"></p>
+    <!-- /web:install -->
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=kr-wolse-convert&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
+      </div>
+    </footer>
+  </dialog>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button id="toastUndo" type="button" hidden data-text="undo">Undo</button>
+  </div>
+</body>
+</html>
