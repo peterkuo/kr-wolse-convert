@@ -1,7 +1,31 @@
 'use strict';
 
+const CalculatorKitRuntime = (typeof CalculatorKit !== 'undefined')
+  ? CalculatorKit
+  : (typeof require === 'function' ? require('./calc-kit.js') : null);
+const CalculatorDescriptorPayload = (typeof CalculatorDescriptor !== 'undefined')
+  ? CalculatorDescriptor
+  : (typeof require === 'function' ? require('./calc-descriptor.js') : null);
+
+if (!CalculatorKitRuntime || !CalculatorDescriptorPayload) {
+  throw new Error('Missing calculator-kit runtime or descriptor payload for kr-wolse-convert');
+}
+
+const LAW_META = Object.freeze({
+  region: 'KR',
+  jurisdiction: 'KR-National',
+  taxYear: 2026,
+  effectiveFrom: '2020-09-29',
+  effectiveTo: '2026-12-31',
+  reviewDue: '2027-01-01',
+  authority: 'Ministry of Government Legislation (국가법령정보센터) · Bank of Korea (한국은행)',
+  officialUrl: 'https://www.law.go.kr/법령/주택임대차보호법/제7조의2',
+  checkedAt: '2026-12-31',
+  timeZone: 'Asia/Seoul'
+});
+
 const DEFAULT_STATE = Object.freeze({
-  schemaVersion: 1,
+  schemaVersion: 2,
   mode: 'j2w',
   jeonseDeposit: 30000,
   wolseDeposit: 5000,
@@ -12,9 +36,8 @@ const DEFAULT_STATE = Object.freeze({
   loanRate: 3.8
 });
 
-function round2(n) {
-  return Math.round((n + Number.EPSILON) * 100) / 100;
-}
+const calcEngine = CalculatorKitRuntime.createCalculatorEngine(CalculatorDescriptorPayload);
+const DEFAULT_EVAL_DATE = LAW_META.effectiveTo;
 
 function clampNum(val, min, max, fallback) {
   const n = Number(val);
@@ -22,9 +45,38 @@ function clampNum(val, min, max, fallback) {
   return Math.min(max, Math.max(min, n));
 }
 
+function manToKrwString(man) {
+  return CalculatorKitRuntime.roundMajorNumberToMinorBigInt(man, 4, 'HALF_UP').toString();
+}
+
+function rateToPctString(pct) {
+  const minor = CalculatorKitRuntime.roundMajorNumberToMinorBigInt(pct, 2, 'HALF_UP');
+  return CalculatorKitRuntime.formatMinorToDecimalString(minor, 2, '.');
+}
+
+function krwToMan(krwBig) {
+  return Number(krwBig) / 10000;
+}
+
+function getReviewStatus(now = new Date()) {
+  const check = CalculatorKitRuntime.checkLawReviewDue(LAW_META, now);
+  return { due: Boolean(check.due), localDate: check.localDate || null, reviewDue: LAW_META.reviewDue };
+}
+
 function statutoryCapOf(baseRate) {
   const cleanBase = clampNum(baseRate, 0, 20, DEFAULT_STATE.baseRate);
-  return Math.min(10, Math.max(0, round2(cleanBase + 2)));
+  const res = calcEngine.evaluate({
+    mode: 'j2w',
+    jeonseDepositKrw: '0',
+    wolseDepositKrw: '0',
+    monthlyRentKrw: '0',
+    refJeonseKrw: '0',
+    bokBaseRatePct: rateToPctString(cleanBase),
+    convRatePct: '0.00',
+    loanRatePct: '0.00'
+  }, { evaluationDate: DEFAULT_EVAL_DATE });
+  if (!res.actionsAllowed) return Math.min(10, Math.max(0, cleanBase + 2));
+  return Number(res.snapshot.outputs.statutoryCapBps) / 100;
 }
 
 function calculateConversion(raw) {
@@ -34,55 +86,27 @@ function calculateConversion(raw) {
   const monthlyRent = clampNum(raw?.monthlyRent, 0, 100000, DEFAULT_STATE.monthlyRent);
   const refJeonse = clampNum(raw?.refJeonse, 0, 10000000, 0);
   const baseRate = clampNum(raw?.baseRate, 0, 20, DEFAULT_STATE.baseRate);
-  const statutoryCap = statutoryCapOf(baseRate);
-  const convRate = clampNum(raw?.convRate, 0, 30, statutoryCap);
+  const fallbackCap = statutoryCapOf(baseRate);
+  const convRate = clampNum(raw?.convRate, 0, 30, fallbackCap);
   const loanRate = clampNum(raw?.loanRate, 0, 30, DEFAULT_STATE.loanRate);
 
-  let diffDeposit = 0;
-  let resultMonthlyRent = 0;
-  let equivJeonse = wolseDeposit;
-  let actualRate = convRate;
-  let capMonthlyRent = 0;
-  let capExceeded = false;
-  let excessMonthly = 0;
-  let hasRateAudit = false;
+  const engineInput = {
+    mode,
+    jeonseDepositKrw: manToKrwString(jeonseDeposit),
+    wolseDepositKrw: manToKrwString(wolseDeposit),
+    monthlyRentKrw: manToKrwString(monthlyRent),
+    refJeonseKrw: manToKrwString(refJeonse),
+    bokBaseRatePct: rateToPctString(baseRate),
+    convRatePct: rateToPctString(convRate),
+    loanRatePct: rateToPctString(loanRate)
+  };
 
-  if (mode === 'j2w') {
-    diffDeposit = Math.max(0, jeonseDeposit - wolseDeposit);
-    resultMonthlyRent = (diffDeposit * (convRate / 100)) / 12;
-    capMonthlyRent = (diffDeposit * (statutoryCap / 100)) / 12;
-    capExceeded = diffDeposit > 0 && convRate > statutoryCap + 1e-9;
-    excessMonthly = capExceeded ? Math.max(0, resultMonthlyRent - capMonthlyRent) : 0;
-    actualRate = convRate;
-    hasRateAudit = diffDeposit > 0;
-  } else {
-    const rateFactor = convRate / 100;
-    equivJeonse = rateFactor > 0 ? wolseDeposit + (monthlyRent * 12) / rateFactor : wolseDeposit;
-    resultMonthlyRent = monthlyRent;
-    if (refJeonse > wolseDeposit) {
-      diffDeposit = refJeonse - wolseDeposit;
-      actualRate = ((monthlyRent * 12) / diffDeposit) * 100;
-      capMonthlyRent = (diffDeposit * (statutoryCap / 100)) / 12;
-      capExceeded = actualRate > statutoryCap + 1e-9;
-      excessMonthly = capExceeded ? Math.max(0, monthlyRent - capMonthlyRent) : 0;
-      hasRateAudit = true;
-    } else {
-      diffDeposit = Math.max(0, equivJeonse - wolseDeposit);
-      actualRate = convRate;
-      capMonthlyRent = (diffDeposit * (statutoryCap / 100)) / 12;
-      capExceeded = diffDeposit > 0 && convRate > statutoryCap + 1e-9;
-      excessMonthly = 0;
-      hasRateAudit = false;
-    }
+  const evalRes = calcEngine.evaluate(engineInput, { evaluationDate: DEFAULT_EVAL_DATE });
+  if (!evalRes.actionsAllowed || !evalRes.snapshot) {
+    throw new Error('Calculation engine rejected input: ' + (evalRes.reason || evalRes.status));
   }
-
-  const loanMonthlyCost = (diffDeposit * (loanRate / 100)) / 12;
-  const wolseMonthlyCost = mode === 'j2w' ? resultMonthlyRent : monthlyRent;
-  const monthlyDiff = wolseMonthlyCost - loanMonthlyCost;
-  const cheaper = Math.abs(monthlyDiff) < 0.05 ? 'tie' : monthlyDiff > 0 ? 'jeonse' : 'wolse';
-  const monthlySavings = Math.abs(monthlyDiff);
-  const annualSavings = monthlySavings * 12;
-  const breakevenRate = diffDeposit > 0 ? (wolseMonthlyCost * 12 / diffDeposit) * 100 : 0;
+  const o = evalRes.snapshot.outputs;
+  const reviewNotice = getReviewStatus();
 
   return {
     mode,
@@ -91,30 +115,99 @@ function calculateConversion(raw) {
     monthlyRent,
     refJeonse,
     baseRate,
-    statutoryCap,
+    statutoryCap: Number(o.statutoryCapBps) / 100,
+    statutoryCapBps: o.statutoryCapBps.toString(),
     convRate,
     loanRate,
-    diffDeposit,
-    resultMonthlyRent,
-    equivJeonse,
-    actualRate,
-    capMonthlyRent,
-    capExceeded,
-    excessMonthly,
-    hasRateAudit,
-    loanMonthlyCost,
-    wolseMonthlyCost,
-    cheaper,
-    monthlySavings,
-    annualSavings,
-    breakevenRate
+    diffDeposit: krwToMan(o.diffDepositKrw),
+    diffDepositKrw: o.diffDepositKrw.toString(),
+    resultMonthlyRent: krwToMan(o.resultMonthlyRentKrw),
+    resultMonthlyRentKrw: o.resultMonthlyRentKrw.toString(),
+    equivJeonse: krwToMan(o.equivJeonseKrw),
+    equivJeonseKrw: o.equivJeonseKrw.toString(),
+    actualRate: Number(o.actualRateBps) / 100,
+    actualRateBps: o.actualRateBps.toString(),
+    capMonthlyRent: krwToMan(o.capMonthlyRentKrw),
+    capMonthlyRentKrw: o.capMonthlyRentKrw.toString(),
+    capExceeded: Boolean(o.capExceeded),
+    excessMonthly: krwToMan(o.excessMonthlyKrw),
+    excessMonthlyKrw: o.excessMonthlyKrw.toString(),
+    hasRateAudit: Boolean(o.hasRateAudit),
+    loanMonthlyCost: krwToMan(o.loanMonthlyCostKrw),
+    loanMonthlyCostKrw: o.loanMonthlyCostKrw.toString(),
+    wolseMonthlyCost: krwToMan(o.wolseMonthlyCostKrw),
+    wolseMonthlyCostKrw: o.wolseMonthlyCostKrw.toString(),
+    cheaper: o.cheaperCode,
+    monthlySavings: krwToMan(o.monthlySavingsKrw),
+    monthlySavingsKrw: o.monthlySavingsKrw.toString(),
+    annualSavings: krwToMan(o.annualSavingsKrw),
+    annualSavingsKrw: o.annualSavingsKrw.toString(),
+    breakevenRate: Number(o.breakevenRateBps) / 100,
+    breakevenRateBps: o.breakevenRateBps.toString(),
+    ruleSetId: evalRes.ruleSetId,
+    reviewNotice
+  };
+}
+
+function normalizeStateFields(raw, base = DEFAULT_STATE) {
+  return {
+    schemaVersion: 2,
+    mode: raw?.mode === 'w2j' ? 'w2j' : 'j2w',
+    jeonseDeposit: clampNum(raw?.jeonseDeposit, 0, 10000000, base.jeonseDeposit),
+    wolseDeposit: clampNum(raw?.wolseDeposit, 0, 10000000, base.wolseDeposit),
+    monthlyRent: clampNum(raw?.monthlyRent, 0, 100000, base.monthlyRent),
+    refJeonse: clampNum(raw?.refJeonse, 0, 10000000, base.refJeonse),
+    baseRate: clampNum(raw?.baseRate, 0, 20, base.baseRate),
+    convRate: clampNum(raw?.convRate, 0, 30, base.convRate),
+    loanRate: clampNum(raw?.loanRate, 0, 30, base.loanRate)
+  };
+}
+
+function isValidV2State(s) {
+  return Boolean(
+    s &&
+    typeof s === 'object' &&
+    s.schemaVersion === 2 &&
+    (s.mode === 'j2w' || s.mode === 'w2j') &&
+    Number.isFinite(s.jeonseDeposit) && s.jeonseDeposit >= 0 && s.jeonseDeposit <= 10000000 &&
+    Number.isFinite(s.wolseDeposit) && s.wolseDeposit >= 0 && s.wolseDeposit <= 10000000 &&
+    Number.isFinite(s.monthlyRent) && s.monthlyRent >= 0 && s.monthlyRent <= 100000 &&
+    Number.isFinite(s.refJeonse) && s.refJeonse >= 0 && s.refJeonse <= 10000000 &&
+    Number.isFinite(s.baseRate) && s.baseRate >= 0 && s.baseRate <= 20 &&
+    Number.isFinite(s.convRate) && s.convRate >= 0 && s.convRate <= 30 &&
+    Number.isFinite(s.loanRate) && s.loanRate >= 0 && s.loanRate <= 30
+  );
+}
+
+function transformV1ToV2(v1) {
+  if (!v1 || typeof v1 !== 'object') return null;
+  return normalizeStateFields(v1, DEFAULT_STATE);
+}
+
+function projectV2ToV1(v2) {
+  if (!isValidV2State(v2)) return { lossless: false, v1State: null };
+  return {
+    lossless: true,
+    v1State: {
+      schemaVersion: 1,
+      mode: v2.mode,
+      jeonseDeposit: v2.jeonseDeposit,
+      wolseDeposit: v2.wolseDeposit,
+      monthlyRent: v2.monthlyRent,
+      refJeonse: v2.refJeonse,
+      baseRate: v2.baseRate,
+      convRate: v2.convRate,
+      loanRate: v2.loanRate
+    }
   };
 }
 
 if (typeof document !== 'undefined') {
   const el = id => document.getElementById(id);
   const langStorageKey = 'kr-wolse-convert.language';
-  const stateStorageKey = 'kr-wolse-convert.state.v1';
+  const stateV1StorageKey = 'kr-wolse-convert.state.v1';
+  const stateV2StorageKey = 'kr-wolse-convert.state.v2';
+  const allowedHashKeys = ['mode', 'j', 'd', 'm', 'rj', 'b', 'r', 'l'];
   const language = el('language');
   const dialog = document.querySelector('dialog');
   const toast = el('toast');
@@ -122,6 +215,17 @@ if (typeof document !== 'undefined') {
   const toastUndo = el('toastUndo');
   let toastTimer = 0;
   let undoCallback = null;
+
+  const storageCtrl = CalculatorKitRuntime.createRevisionSafeStorage({
+    appId: 'kr-wolse-convert',
+    legacyKey: stateV1StorageKey,
+    v2Key: stateV2StorageKey,
+    targetSchemaVersion: 2,
+    defaultState: DEFAULT_STATE,
+    validateV2: isValidV2State,
+    transformV1ToV2,
+    projectV2ToV1
+  });
 
   function showToast(message, durationMs = 1800, onUndo = null) {
     if (!toast || !toastText) return;
@@ -167,10 +271,14 @@ if (typeof document !== 'undefined') {
   if (el('btnRecover')) {
     el('btnRecover').onclick = () => {
       try {
-        localStorage.removeItem(stateStorageKey);
+        localStorage.removeItem(stateV2StorageKey);
+        localStorage.removeItem(stateV2StorageKey + '.lock');
+        localStorage.removeItem(stateV2StorageKey + '.mirror');
+        localStorage.removeItem(stateV1StorageKey);
         localStorage.removeItem(langStorageKey);
       } catch {}
       choice = undefined;
+      storageCtrl.load();
       state = { ...DEFAULT_STATE };
       syncInputsFromState();
       translate();
@@ -180,7 +288,7 @@ if (typeof document !== 'undefined') {
 
   let choice = matchLanguage(new URLSearchParams(location.search).get('lang'));
   try { choice ||= matchLanguage(localStorage.getItem(langStorageKey)); } catch {}
-  el('version').textContent = (typeof RELEASE === 'string' ? RELEASE : 'v001') + ' · Beta';
+  el('version').textContent = (typeof RELEASE === 'string' ? RELEASE : 'v003') + ' · Beta';
   language.add(new Option('', 'auto'));
   for (const [code, text] of Object.entries(messages)) language.add(new Option(text.name, code));
 
@@ -242,50 +350,39 @@ if (typeof document !== 'undefined') {
   }
 
   function loadState() {
-    let loaded = { ...DEFAULT_STATE };
-    try {
-      const saved = localStorage.getItem(stateStorageKey);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed && typeof parsed === 'object') {
-          loaded = {
-            schemaVersion: 1,
-            mode: parsed.mode === 'w2j' ? 'w2j' : 'j2w',
-            jeonseDeposit: clampNum(parsed.jeonseDeposit, 0, 10000000, DEFAULT_STATE.jeonseDeposit),
-            wolseDeposit: clampNum(parsed.wolseDeposit, 0, 10000000, DEFAULT_STATE.wolseDeposit),
-            monthlyRent: clampNum(parsed.monthlyRent, 0, 100000, DEFAULT_STATE.monthlyRent),
-            refJeonse: clampNum(parsed.refJeonse, 0, 10000000, DEFAULT_STATE.refJeonse),
-            baseRate: clampNum(parsed.baseRate, 0, 20, DEFAULT_STATE.baseRate),
-            convRate: clampNum(parsed.convRate, 0, 30, DEFAULT_STATE.convRate),
-            loanRate: clampNum(parsed.loanRate, 0, 30, DEFAULT_STATE.loanRate)
-          };
-        }
-      }
-    } catch {}
+    const loadedInfo = storageCtrl.load();
+    let loaded = normalizeStateFields(loadedInfo.state, DEFAULT_STATE);
 
     if (location.hash && location.hash.length > 1) {
-      const hp = new URLSearchParams(location.hash.slice(1));
-      if (hp.has('mode') || hp.has('j') || hp.has('d') || hp.has('m')) {
-        const m = hp.get('mode');
-        if (m === 'j2w' || m === 'w2j') loaded.mode = m;
-        if (hp.has('j')) loaded.jeonseDeposit = clampNum(hp.get('j'), 0, 10000000, loaded.jeonseDeposit);
-        if (hp.has('d')) loaded.wolseDeposit = clampNum(hp.get('d'), 0, 10000000, loaded.wolseDeposit);
-        if (hp.has('m')) loaded.monthlyRent = clampNum(hp.get('m'), 0, 100000, loaded.monthlyRent);
-        if (hp.has('rj')) loaded.refJeonse = clampNum(hp.get('rj'), 0, 10000000, loaded.refJeonse);
-        if (hp.has('b')) loaded.baseRate = clampNum(hp.get('b'), 0, 20, loaded.baseRate);
-        if (hp.has('r')) loaded.convRate = clampNum(hp.get('r'), 0, 30, loaded.convRate);
-        if (hp.has('l')) loaded.loanRate = clampNum(hp.get('l'), 0, 30, loaded.loanRate);
+      const parsedHash = CalculatorKitRuntime.parseStrictScenarioHash(location.hash, allowedHashKeys);
+      const hp = parsedHash.status === 'valid'
+        ? parsedHash.params
+        : null;
+      if (hp && (hp.mode !== undefined || hp.j !== undefined || hp.d !== undefined || hp.m !== undefined)) {
+        if (hp.mode === 'j2w' || hp.mode === 'w2j') loaded.mode = hp.mode;
+        if (hp.j !== undefined) loaded.jeonseDeposit = clampNum(hp.j, 0, 10000000, loaded.jeonseDeposit);
+        if (hp.d !== undefined) loaded.wolseDeposit = clampNum(hp.d, 0, 10000000, loaded.wolseDeposit);
+        if (hp.m !== undefined) loaded.monthlyRent = clampNum(hp.m, 0, 100000, loaded.monthlyRent);
+        if (hp.rj !== undefined) loaded.refJeonse = clampNum(hp.rj, 0, 10000000, loaded.refJeonse);
+        if (hp.b !== undefined) loaded.baseRate = clampNum(hp.b, 0, 20, loaded.baseRate);
+        if (hp.r !== undefined) loaded.convRate = clampNum(hp.r, 0, 30, loaded.convRate);
+        if (hp.l !== undefined) loaded.loanRate = clampNum(hp.l, 0, 30, loaded.loanRate);
       }
     }
     return loaded;
   }
 
   let state = loadState();
+  let notifiedConflict = false;
 
   function saveState() {
-    try {
-      localStorage.setItem(stateStorageKey, JSON.stringify({ ...state, schemaVersion: 1 }));
-    } catch {}
+    const res = storageCtrl.save(normalizeStateFields(state, DEFAULT_STATE));
+    if (res?.conflict && !notifiedConflict) {
+      notifiedConflict = true;
+      const lang = activeLang();
+      const t = messages[lang] || messages.en;
+      showToast(t.storageConflict, 3000);
+    }
   }
 
   function syncInputsFromState() {
@@ -303,11 +400,23 @@ if (typeof document !== 'undefined') {
     const t = messages[lang] || messages.en;
     const res = calculateConversion(state);
 
+    const reviewBanner = el('lawReviewBanner');
+    if (reviewBanner) {
+      reviewBanner.hidden = !res.reviewNotice.due;
+      reviewBanner.textContent = res.reviewNotice.due
+        ? tpl(t.lawReviewDue, { date: res.reviewNotice.reviewDue })
+        : '';
+    }
+
     el('modeJ2W').setAttribute('aria-selected', String(res.mode === 'j2w'));
     el('modeW2J').setAttribute('aria-selected', String(res.mode === 'w2j'));
     el('jeonseField').hidden = res.mode !== 'j2w';
     el('rentField').hidden = res.mode !== 'w2j';
     el('refJeonseField').hidden = res.mode !== 'w2j';
+
+    const displayExcess = res.mode === 'w2j' && !res.hasRateAudit
+      ? Math.max(0, res.monthlyRent - res.capMonthlyRent)
+      : res.excessMonthly;
 
     el('jeonseSub').textContent = formatMan(res.jeonseDeposit, lang) + ' (' + tpl(t.exactWon, { won: formatWon(res.jeonseDeposit, lang) }) + ')';
     el('depositSub').textContent = formatMan(res.wolseDeposit, lang) + ' (' + tpl(t.exactWon, { won: formatWon(res.wolseDeposit, lang) }) + ')';
@@ -315,7 +424,7 @@ if (typeof document !== 'undefined') {
     el('refJeonseSub').textContent = res.refJeonse > 0 ? formatMan(res.refJeonse, lang) : t.refJeonseHint;
     el('capFormula').textContent = tpl(t.capFormula, { cap: res.statutoryCap.toFixed(2) });
     el('convRateSub').textContent = res.convRate > res.statutoryCap + 1e-9
-      ? tpl(t.capExceeded, { cap: res.statutoryCap.toFixed(2), excess: '' }).split('·')[0].trim()
+      ? tpl(t.capExceeded, { cap: res.statutoryCap.toFixed(2), excess: formatMonthlyMan(displayExcess, lang) })
       : '';
 
     const capEl = el('capStatus');
@@ -359,7 +468,7 @@ if (typeof document !== 'undefined') {
         if (res.capExceeded) {
           capEl.textContent = tpl(t.capExceeded, {
             cap: res.statutoryCap.toFixed(2),
-            excess: formatMonthlyMan(res.monthlyRent - res.capMonthlyRent, lang)
+            excess: formatMonthlyMan(displayExcess, lang)
           });
           capEl.classList.add('is-warn');
         }
@@ -583,25 +692,8 @@ if (typeof document !== 'undefined') {
         if (err?.name === 'AbortError') return;
       }
     }
-    try {
-      await navigator.clipboard.writeText(summary);
-      showToast(t.copied);
-    } catch {
-      try {
-        const ta = document.createElement('textarea');
-        ta.value = summary;
-        ta.setAttribute('readonly', '');
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.append(ta);
-        ta.select();
-        const ok = document.execCommand('copy');
-        ta.remove();
-        showToast(ok ? t.copied : t.copyFailed);
-      } catch {
-        showToast(t.copyFailed);
-      }
-    }
+    const copyRes = await CalculatorKitRuntime.copyTextWithFallback(summary);
+    showToast(copyRes?.ok ? t.copied : t.copyFailed);
   };
 
   syncInputsFromState();
@@ -609,5 +701,13 @@ if (typeof document !== 'undefined') {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { DEFAULT_STATE, statutoryCapOf, calculateConversion };
+  module.exports = {
+    LAW_META,
+    DEFAULT_STATE,
+    statutoryCapOf,
+    calculateConversion,
+    isValidV2State,
+    transformV1ToV2,
+    projectV2ToV1
+  };
 }

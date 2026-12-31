@@ -10,7 +10,9 @@ import { validateDirectoryNames } from './directory-names.mjs';
 
 const require = createRequire(import.meta.url);
 const { messages, detectLanguage } = require('../locales.js');
-const { statutoryCapOf, calculateConversion } = require('../app.js');
+const { LAW_META, statutoryCapOf, calculateConversion, isValidV2State, transformV1ToV2, projectV2ToV1 } = require('../app.js');
+const { createCalculatorEngine } = await import('./calculator-kit/runtime/engine.mjs');
+const { createRevisionSafeStorage } = require('../calc-kit.js');
 const read = file => readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
 
 test('manual update instructions require a visible update control', () => {
@@ -103,7 +105,8 @@ test('one portable file with same version and full license', () => {
   assert.ok(html.includes(read('LICENSE').trimEnd()));
   assert.match(read('version.js').trim(), /^const RELEASE = 'v(?:\d{3}|[1-9]\d{3,})';$/);
   assert.ok(html.includes(read('version.js').trim()));
-  const stripped = html.replace(/<a id="feedback" href="https:\/\/peterkuo\.github\.io\/webApps\/feedback\/\?[^"]*" target="_blank" rel="noopener noreferrer" data-text="feedback">[^<]*<\/a>/g, '');
+  assert.equal(html.split("<a id=\"moreApps\" href=\"https://peterkuo.github.io/webApps/\" target=\"_blank\" rel=\"noopener noreferrer\">Web Apps ↗</a>").length, 2);
+  const stripped = html.replace("<a id=\"moreApps\" href=\"https://peterkuo.github.io/webApps/\" target=\"_blank\" rel=\"noopener noreferrer\">Web Apps ↗</a>", '').replace(/<a id="feedback" href="https:\/\/peterkuo\.github\.io\/webApps\/feedback\/\?[^"]*" target="_blank" rel="noopener noreferrer" data-text="feedback">[^<]*<\/a>/g, '');
   assert.doesNotMatch(stripped, /(?:href|src)\s*=|goatcounter|google-site-verification/i);
   assert.match(html, /id="feedback" href="https:\/\/peterkuo\.github\.io\/webApps\/feedback\/\?app=[^"&]+&amp;lang=en"/);
   assert.doesNotMatch(read('style.css'), /@import\b|url\(/i);
@@ -424,4 +427,64 @@ test('interactive controls with ids in index.html are wired in scripts', () => {
     const wired = new RegExp(`(['"\`#])${escaped}\\b`).test(scripts);
     assert.ok(wired, `Orphan <${tag} id="${id}"> in index.html is never referenced by any script`);
   }
+});
+
+test('LAW_META matches descriptor and LAW-SPEC reviewDue contract', () => {
+  const descriptor = JSON.parse(read('tools/calculator-kit/descriptor.json'));
+  for (const key of ['region', 'taxYear', 'effectiveFrom', 'reviewDue', 'authority', 'officialUrl', 'timeZone']) {
+    assert.equal(LAW_META[key], descriptor.LAW_META[key], `LAW_META.${key} drift`);
+  }
+  assert.equal(LAW_META.region, 'KR');
+  assert.equal(LAW_META.reviewDue, '2027-01-01');
+  assert.match(read('docs/LAW-SPEC.md'), /2027-01-01/);
+});
+
+test('calculator-kit deterministic engine satisfies all independent Oracle cases', () => {
+  const descriptor = JSON.parse(read('tools/calculator-kit/descriptor.json'));
+  const oracles = JSON.parse(read('tools/oracles/index.json'));
+  const engine = createCalculatorEngine(descriptor);
+  assert.ok(oracles.cases.length >= 13);
+  for (const oc of oracles.cases) {
+    const res = engine.evaluate(oc.input, oc.evaluationDate ? { evaluationDate: oc.evaluationDate } : {});
+    assert.equal(res.actionsAllowed, true, oc.id + ' failed');
+    for (const [k, exp] of Object.entries(oc.expected)) {
+      const got = typeof res.snapshot.outputs[k] === 'bigint'
+        ? res.snapshot.outputs[k].toString()
+        : res.snapshot.outputs[k];
+      assert.deepEqual(got, exp, `${oc.id}.${k}`);
+    }
+  }
+});
+
+test('non-destructive v1 to v2 migration with lossless v1 rollback mirror', () => {
+  const map = new Map();
+  const adapter = {
+    get: k => (map.has(k) ? map.get(k) : null),
+    set: (k, v) => { map.set(k, String(v)); return true; },
+    remove: k => { map.delete(k); return true; }
+  };
+  map.set('kr-wolse-convert.state.v1', JSON.stringify({
+    schemaVersion: 1, mode: 'w2j', jeonseDeposit: 40000, wolseDeposit: 8000,
+    monthlyRent: 130, refJeonse: 40000, baseRate: 3.25, convRate: 5.25, loanRate: 4.1
+  }));
+  const ctrl = createRevisionSafeStorage({
+    appId: 'kr-wolse-convert',
+    legacyKey: 'kr-wolse-convert.state.v1',
+    v2Key: 'kr-wolse-convert.state.v2',
+    targetSchemaVersion: 2,
+    defaultState: { schemaVersion: 2, mode: 'j2w', jeonseDeposit: 30000, wolseDeposit: 5000, monthlyRent: 110, refJeonse: 30000, baseRate: 3.25, convRate: 5.25, loanRate: 3.8 },
+    validateV2: isValidV2State,
+    transformV1ToV2,
+    projectV2ToV1,
+    adapter
+  });
+  const first = ctrl.load();
+  assert.equal(first.status, 'migrated-v1-to-v2');
+  assert.equal(first.state.mode, 'w2j');
+  assert.equal(first.state.jeonseDeposit, 40000);
+  const saved = ctrl.save({ ...first.state, loanRate: 4.5 });
+  assert.equal(saved.saved, true);
+  assert.equal(saved.mirrorSaved, true);
+  const v1Mirrored = JSON.parse(map.get('kr-wolse-convert.state.v1'));
+  assert.equal(v1Mirrored.loanRate, 4.5);
 });

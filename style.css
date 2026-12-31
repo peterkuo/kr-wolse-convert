@@ -30,6 +30,7 @@
 }
 
 body {
+  grid-template-columns: minmax(0, 1fr);
   margin: 0;
   padding: calc(env(safe-area-inset-top, 0px) + var(--top-gap)) max(14px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
   min-height: 100vh;
@@ -40,6 +41,7 @@ body {
 }
 
 main {
+  grid-template-columns: minmax(0, 1fr);
   width: min(100%, 56rem);
   min-width: 0;
   display: grid;
@@ -151,6 +153,17 @@ button:active { filter: brightness(0.92) }
 }
 .error-banner[hidden] { display: none }
 
+.review-banner {
+  padding: 9px 12px;
+  border-radius: var(--radius);
+  background: #fbf5de;
+  color: #6b5314;
+  border: 1px solid #e5d59c;
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+.review-banner[hidden] { display: none }
+
 .toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -211,7 +224,14 @@ button:active { filter: brightness(0.92) }
   }
 }
 
+@media (max-width: 779px) {
+  .results-card {
+    order: -1;
+  }
+}
+
 .card {
+  grid-template-columns: minmax(0, 1fr);
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 16px;
@@ -222,6 +242,7 @@ button:active { filter: brightness(0.92) }
 }
 
 .field {
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   gap: 5px;
   min-width: 0;
@@ -243,20 +264,15 @@ label {
 }
 
 .mini-btn {
-  min-height: 36px;
-  min-width: auto;
-  padding: 4px 10px;
-  font-size: 0.82rem;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 6px 12px;
+  font-size: 0.84rem;
   font-weight: 600;
   border-radius: 8px;
   background: var(--surface-alt);
-}
-
-@media (max-width: 779px) {
-  .mini-btn {
-    min-height: 40px;
-    padding: 6px 12px;
-  }
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .input-wrap {
@@ -304,16 +320,10 @@ input[type="number"] {
 
 .rates-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
-  padding-top: 6px;
+  padding-top: 8px;
   border-top: 1px solid var(--line);
-}
-
-@media (max-width: 420px) {
-  .rates-grid {
-    grid-template-columns: 1fr;
-  }
 }
 
 .field-wide {
@@ -571,9 +581,9 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere }
 }
 
 #toastUndo {
-  min-height: 32px;
-  min-width: auto;
-  padding: 4px 10px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 4px 12px;
   border-radius: 999px;
   background: var(--surface);
   color: var(--ink);
@@ -590,3 +600,9 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere }
     scroll-behavior: auto !important;
   }
 }
+
+@media (max-width: 600px) {
+  :root { --top-gap: 12px; }
+}
+
+dialog #language { min-height: 44px; max-width: 100%; margin-block: 8px; }

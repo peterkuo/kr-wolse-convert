@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html data-region="KR" lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -17,6 +17,8 @@
   <link rel="stylesheet" href="./style.css">
   <script defer src="./version.js"></script>
   <script defer src="./locales.js"></script>
+  <script defer src="./calc-kit.js"></script>
+  <script defer src="./calc-descriptor.js"></script>
   <script defer src="./app.js"></script>
   <script defer src="./site.js"></script>
   <script defer src="./download.js"></script>
@@ -37,7 +39,7 @@
         </div>
       </div>
       <div class="header-actions">
-        <select id="language" aria-label="Language"></select>
+
         <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
       </div>
     </header>
@@ -46,6 +48,8 @@
       <span data-text="errorNotice">An unexpected error occurred.</span>
       <button id="btnRecover" type="button" data-text="errorRecover">Reset &amp; Reload</button>
     </div>
+
+    <div id="lawReviewBanner" class="review-banner" hidden role="note"></div>
 
     <div class="toolbar">
       <div class="mode-bar" role="tablist" aria-label="Mode">
@@ -172,6 +176,7 @@
       <h2 id="guide" data-text="help">Help</h2>
       <button id="close" aria-label="Close">×</button>
     </form>
+    <select id="language" aria-label="Language"></select>
     <section class="help-section">
       <h3 data-text="helpRegionTitle">Region &amp; Scope</h3>
       <p id="helpRegionBody" data-rich="helpRegionBody"></p>
@@ -210,6 +215,7 @@
         <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
       </div>
     </footer>
+    <p><a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer">Web Apps ↗</a></p>
   </dialog>
 
   <div id="toast" popover="manual" role="status" aria-live="polite">

@@ -65,3 +65,20 @@ node tools/preview.mjs
 - **公關佇列**：已透過 `publish-app.mjs kr-wolse-convert --sync --queue` 投遞至 `webApps` 待合批收錄。
 
 - 2026-12-27 (v002): 依 R105/R154 補齊 `[hidden] { display: none !important; }` / `#toast:not(:popover-open):not(.show)` 防護，`stability-lint` 0 錯誤與 `stability-smoke` 8/8 通過。
+
+- 2026-12-29 v003 本機候選修正 KR-WOLSE-CONVERT-P2-001 利率欄下的英文超額提示空缺 / KR-WOLSE-CONVERT-P3-001 說明缺少作品目錄入口。原例、恢復、離線與工具檢查見 T3 wave3 回條。未提交、未發布，待獨立複驗。
+
+- T3 phase9 v003，本機靜態修正 css-grid-unbounded-single-col、css-top-gap-double-safe-area、header-language-select、missing-data-region。網頁與離線測試見 phase9/T3/kr-wolse-convert.json。LAW_META 與複核提示待查證，未找到原有 reviewDue，未推定日期或更動公式。未提交或發布，待獨立複驗。
+
+## A 軌 `calculator-kit` 同位取代紀錄（`v003`，2027-01-01）
+- **架構與 R0 對齊**：完成 `tools/calculator-kit/descriptor.json`（BigInt 整數 KRW＋bps 精確運算）、`tools/oracles/index.json`（13 組獨立 Oracle，含 `docs/LAW-SPEC.md` 5 組官方核對案）、`calc-kit.js`、`calc-descriptor.js` 與 16 檔單倉自含產物編譯（`engineVersion: 1.1.0`, `uiVersion: 1.2.0`, `compilerVersion: 1.1.0`），`LAW_META` 與 `reviewDue: "2027-01-01"` 同步自 `docs/LAW-SPEC.md`（`R0-VERIFIED`）並補上非阻斷式 `#lawReviewBanner` 提示（R130/R196）。
+- **Parity Matrix（零功能閹割）**：
+  - `preserved`：`전세 → 월세`／`월세 → 전세` 雙向換算、韓國《주택임대차보호법 시행령》第 9 條法定上限（`min(10%, 基準利率 + 2.0%p)`）、一鍵套用上限與基準利率連動、貸款利息 vs 月租比較與損益兩平利率、`만원` 輸入單位與即時 `억/만원`／`₩M` 換算、`#btnShare` 摘要與 `#mode=...` 深層連結、範例／重置 4 秒 Undo Toast、`ko`/`en` (A) 類豁免、`#moreApps`（R110）、`#feedback`、版本封存與單檔 `offline.html`、`sw.js` 離線快取（已納入 `calc-kit.js`／`calc-descriptor.js`）。
+  - `improved`：以 `BigInt` 整數 KRW／bps 消除浮點漂移，修正 `j2w` 模式極小押金差時損益兩平利率之整數捨入誤差（改直接等於 `convRate`）與 `annualSavingsKrw = monthlySavingsKrw × 12` 守恆（`KR-J2W-SEOUL-300M-DEFAULT` 由浮點 `3,625,000` 校準為 `3,624,996` KRW，`만원` 顯示仍為 `362.5만원`）；採 `createRevisionSafeStorage` 無損遷移 `kr-wolse-convert.state.v1` → `kr-wolse-convert.state.v2` 並保留 `v1` 雙向鏡像；承接 `REVIEW.md` 與 `CODEX-REVIEW.md` 建議將手機結果卡置頂（`resultsTop: 188px..778px` 首屏完整呈現）、`.mini-btn`／`#toastUndo` 達 44×44px（雙端 `smallBtns: []`）、`.rates-grid` 單欄排版消除韓／英文折行與錯位、並於 `app.js` 保留 `KR-WOLSE-CONVERT-P2-001` 雙處超額提示一致修復。
+  - `blocked`：無。
+- **全套驗收**：
+  - 三方對拍（`HEAD:app.js` × `calculator-kit` × 獨立 Oracle）：**1,061 組**（`13/13` Oracle 核對、`6,366/6,366` 不變量、`50/50` 變形測試、`14/14` 雙向突變攔截、雙向遷移回退演練 `ok`、`0` 退步、`0` 未決差異、`660` 筆僅 ≤1 KRW／≤1 bps／≤12 KRW 年差之整數捨入差異、`1` 筆 `annualSavingsKrw` 守恆修正）。
+  - `node --test tools/verify.mjs`：**23/23 PASS**（原 20 項＋`LAW_META`／13 Oracle／`v1→v2` 雙向鏡像 3 項）。
+  - `node tools/verify-calc-app.mjs kr-wolse-convert --require-law-spec --smoke`：**`ok: true`**（`oracleCount: 13`、`r230Checks: 6`、`stability-lint --strict`: **0 error, 0 warn**、`stability-smoke`: **8/8 gates PASS**）。
+  - CDP 雙端實機截圖複驗（`1280×800` `shRatio=1.0`, `headerH=44px`, `smallBtns=[]`；`390×844` `headerH=44px`, `resultsAboveFold=true`, `smallBtns=[]`；`file://offline.html` 與 `KR-WOLSE-CONVERT-P2-001` 通過，`0` console/page error），自評 2.1：**94 / 100**（0 P0 / 0 P1）。
+- **待後續評估**：`reviewDue: "2027-01-01"` 尚未順延，待獨立查證 2027 年韓國銀行基準利率與法規是否異動後再另行更新（目前 `2027-01-01` 當日不亮黃條，自 `2027-01-02` 起自動顯示非阻斷黃色覆核提示）。另有 `CODEX-REVIEW.md` 次要建議（反向換算帶入前值、利率基準日期顯示）留待後續迭代評估。

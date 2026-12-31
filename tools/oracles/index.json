@@ -1,0 +1,609 @@
+{
+  "schemaVersion": "1.0.0",
+  "appId": "kr-wolse-convert",
+  "cases": [
+    {
+      "id": "KR-LAW-SPOT-1-100M-BOK250",
+      "kind": "official-spot-check",
+      "origin": "official-example",
+      "ruleVersion": "kr-hlpa-art7-2-2020-2026",
+      "sourceRefs": [
+        "S1:LAW-SPEC-Case-1",
+        "Housing Lease Protection Act Art. 7-2 & Decree Art. 9"
+      ],
+      "input": {
+        "mode": "j2w",
+        "jeonseDepositKrw": "100000000",
+        "wolseDepositKrw": "0",
+        "monthlyRentKrw": "0",
+        "refJeonseKrw": "0",
+        "bokBaseRatePct": "2.50",
+        "convRatePct": "4.50",
+        "loanRatePct": "3.80"
+      },
+      "expected": {
+        "statutoryCapBps": "450",
+        "diffDepositKrw": "100000000",
+        "capMonthlyRentKrw": "375000",
+        "resultMonthlyRentKrw": "375000",
+        "capExceeded": false
+      },
+      "derivation": [
+        "Statutory cap = min(2.50% + 2.00%, 10.00%) = 4.50% (450 bps)",
+        "Monthly rent = round_half_up(100,000,000 * 4.50% / 12) = 375,000 KRW exact"
+      ]
+    },
+    {
+      "id": "KR-LAW-SPOT-2-100M-BOK300",
+      "kind": "official-spot-check",
+      "origin": "official-example",
+      "ruleVersion": "kr-hlpa-art7-2-2020-2026",
+      "sourceRefs": [
+        "S1:LAW-SPEC-Case-2",
+        "Housing Lease Protection Act Art. 7-2 & Decree Art. 9"
+      ],
+      "input": {
+        "mode": "j2w",
+        "jeonseDepositKrw": "100000000",
+        "wolseDepositKrw": "0",
+        "monthlyRentKrw": "0",
+        "refJeonseKrw": "0",
+        "bokBaseRatePct": "3.00",
+        "convRatePct": "5.00",
+        "loanRatePct": "3.80"
+      },
+      "expected": {
+        "statutoryCapBps": "500",
+        "capMonthlyRentKrw": "416667",
+        "resultMonthlyRentKrw": "416667",
+        "capExceeded": false
+      },
+      "derivation": [
+        "Statutory cap = min(3.00% + 2.00%, 10.00%) = 5.00% (500 bps)",
+        "Monthly rent = round_half_up(100,000,000 * 500 / 120,000) = round_half_up(416,666.6667) = 416,667 KRW"
+      ]
+    },
+    {
+      "id": "KR-LAW-SPOT-3-100M-BOK350",
+      "kind": "official-spot-check",
+      "origin": "official-example",
+      "ruleVersion": "kr-hlpa-art7-2-2020-2026",
+      "sourceRefs": [
+        "S1:LAW-SPEC-Case-3",
+        "Housing Lease Protection Act Art. 7-2 & Decree Art. 9"
+      ],
+      "input": {
+        "mode": "j2w",
+        "jeonseDepositKrw": "100000000",
+        "wolseDepositKrw": "0",
+        "monthlyRentKrw": "0",
+        "refJeonseKrw": "0",
+        "bokBaseRatePct": "3.50",
+        "convRatePct": "5.50",
+        "loanRatePct": "3.80"
+      },
+      "expected": {
+        "statutoryCapBps": "550",
+        "capMonthlyRentKrw": "458333",
+        "resultMonthlyRentKrw": "458333",
+        "capExceeded": false
+      },
+      "derivation": [
+        "Statutory cap = min(3.50% + 2.00%, 10.00%) = 5.50% (550 bps)",
+        "Monthly rent = round_half_up(100,000,000 * 550 / 120,000) = round_half_up(458,333.3333) = 458,333 KRW"
+      ]
+    },
+    {
+      "id": "KR-LAW-SPOT-4-100M-BOK900-CAP10",
+      "kind": "boundary",
+      "origin": "official-example",
+      "ruleVersion": "kr-hlpa-art7-2-2020-2026",
+      "sourceRefs": [
+        "S1:LAW-SPEC-Case-4",
+        "Housing Lease Protection Act Art. 7-2 & Decree Art. 9"
+      ],
+      "input": {
+        "mode": "j2w",
+        "jeonseDepositKrw": "100000000",
+        "wolseDepositKrw": "0",
+        "monthlyRentKrw": "0",
+        "refJeonseKrw": "0",
+        "bokBaseRatePct": "9.00",
+        "convRatePct": "10.00",
+        "loanRatePct": "3.80"
+      },
+      "expected": {
+        "statutoryCapBps": "1000",
+        "capMonthlyRentKrw": "833333",
+        "resultMonthlyRentKrw": "833333",
+        "capExceeded": false
+      },
+      "derivation": [
+        "Statutory cap = min(9.00% + 2.00%, 10.00%) = 10.00% ceiling (1,000 bps)",
+        "Monthly rent = round_half_up(100,000,000 * 1,000 / 120,000) = round_half_up(833,333.3333) = 833,333 KRW"
+      ]
+    },
+    {
+      "id": "KR-LAW-SPOT-5-240M-BOK250",
+      "kind": "official-spot-check",
+      "origin": "official-example",
+      "ruleVersion": "kr-hlpa-art7-2-2020-2026",
+      "sourceRefs": [
+        "S2:LAW-SPEC-Case-5",
+        "Bank of Korea Base Rate"
+      ],
+      "input": {
+        "mode": "j2w",
+        "jeonseDepositKrw": "240000000",
+        "wolseDepositKrw": "0",
+        "monthlyRentKrw": "0",
+        "refJeonseKrw": "0",
+        "bokBaseRatePct": "2.50",
+        "convRatePct": "4.50",
+        "loanRatePct": "3.80"
+      },
+      "expected": {
+        "statutoryCapBps": "450",
+        "capMonthlyRentKrw": "900000",
+        "resultMonthlyRentKrw": "900000",
+        "capExceeded": false
+      },
+      "derivation": [
+        "Statutory cap = min(2.50% + 2.00%, 10.00%) = 4.50% (450 bps)",
+        "Monthly rent = 240,000,000 * 4.50% / 12 = 900,000 KRW exact"
+      ]
+    },
+    {
+      "id": "KR-J2W-SEOUL-300M-DEFAULT",
+      "kind": "normal",
+      "origin": "historical-regression",
+      "ruleVersion": "kr-hlpa-art7-2-2020-2026",
+      "sourceRefs": [
+        "S1",
+        "S2",
+        "kr-wolse-convert/tools/verify.mjs"
+      ],
+      "input": {
+        "mode": "j2w",
+        "jeonseDepositKrw": "300000000",
+        "wolseDepositKrw": "50000000",
+        "monthlyRentKrw": "1100000",
+        "refJeonseKrw": "300000000",
+        "bokBaseRatePct": "3.25",
+        "convRatePct": "5.25",
+        "loanRatePct": "3.80"
+      },
+      "expected": {
+        "statutoryCapBps": "525",
+        "diffDepositKrw": "250000000",
+        "resultMonthlyRentKrw": "1093750",
+        "loanMonthlyCostKrw": "791667",
+        "wolseMonthlyCostKrw": "1093750",
+        "monthlySavingsKrw": "302083",
+        "annualSavingsKrw": "3624996",
+        "cheaperCode": "jeonse",
+        "breakevenRateBps": "525",
+        "capExceeded": false
+      },
+      "derivation": [
+        "Deposit gap = 300,000,000 - 50,000,000 = 250,000,000 KRW",
+        "Cap = min(3.25% + 2.00%, 10.00%) = 5.25%; monthly rent = 250,000,000 * 525 / 120,000 = 1,093,750 KRW",
+        "Loan monthly interest = round_half_up(250,000,000 * 380 / 120,000) = 791,667 KRW",
+        "Savings = 1,093,750 - 791,667 = 302,083 KRW/mo (3,624,996 KRW/yr); Jeonse + loan wins"
+      ]
+    },
+    {
+      "id": "KR-J2W-HIGH-LOAN-WOLSE-WINS",
+      "kind": "comparison",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "kr-hlpa-art7-2-2020-2026",
+      "sourceRefs": [
+        "kr-wolse-convert/tools/verify.mjs"
+      ],
+      "input": {
+        "mode": "j2w",
+        "jeonseDepositKrw": "300000000",
+        "wolseDepositKrw": "50000000",
+        "monthlyRentKrw": "1100000",
+        "refJeonseKrw": "300000000",
+        "bokBaseRatePct": "3.25",
+        "convRatePct": "5.25",
+        "loanRatePct": "6.20"
+      },
+      "expected": {
+        "loanMonthlyCostKrw": "1291667",
+        "wolseMonthlyCostKrw": "1093750",
+        "monthlySavingsKrw": "197917",
+        "cheaperCode": "wolse"
+      },
+      "derivation": [
+        "Loan monthly interest = round_half_up(250,000,000 * 620 / 120,000) = 1,291,667 KRW",
+        "Wolse monthly rent = 1,093,750 KRW < 1,291,667 KRW -> Wolse cheaper by 197,917 KRW/mo"
+      ]
+    },
+    {
+      "id": "KR-J2W-OVER-CAP-6PCT",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "kr-hlpa-art7-2-2020-2026",
+      "sourceRefs": [
+        "S1",
+        "KR-WOLSE-CONVERT-P2-001"
+      ],
+      "input": {
+        "mode": "j2w",
+        "jeonseDepositKrw": "300000000",
+        "wolseDepositKrw": "50000000",
+        "monthlyRentKrw": "1100000",
+        "refJeonseKrw": "300000000",
+        "bokBaseRatePct": "3.25",
+        "convRatePct": "6.00",
+        "loanRatePct": "3.80"
+      },
+      "expected": {
+        "resultMonthlyRentKrw": "1250000",
+        "capMonthlyRentKrw": "1093750",
+        "excessMonthlyKrw": "156250",
+        "capExceeded": true
+      },
+      "derivation": [
+        "At 6.00% on 250,000,000 KRW gap: monthly rent = 250,000,000 * 600 / 120,000 = 1,250,000 KRW",
+        "Statutory cap 5.25% -> 1,093,750 KRW; excess = 1,250,000 - 1,093,750 = 156,250 KRW/mo"
+      ]
+    },
+    {
+      "id": "KR-J2W-ZERO-GAP-EQUAL-DEPOSIT",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "kr-hlpa-art7-2-2020-2026",
+      "sourceRefs": [
+        "S1"
+      ],
+      "input": {
+        "mode": "j2w",
+        "jeonseDepositKrw": "50000000",
+        "wolseDepositKrw": "60000000",
+        "monthlyRentKrw": "0",
+        "refJeonseKrw": "0",
+        "bokBaseRatePct": "3.25",
+        "convRatePct": "6.50",
+        "loanRatePct": "3.80"
+      },
+      "expected": {
+        "diffDepositKrw": "0",
+        "resultMonthlyRentKrw": "0",
+        "capExceeded": false,
+        "hasRateAudit": false,
+        "cheaperCode": "tie",
+        "breakevenRateBps": "0"
+      },
+      "derivation": [
+        "Wolse deposit (60M) >= Jeonse deposit (50M) -> converted deposit gap clamped to 0",
+        "Rent, loan cost, excess, and breakeven rate all equal 0; cap audit not applicable"
+      ]
+    },
+    {
+      "id": "KR-W2J-EQUIV-AND-WITHIN-CAP",
+      "kind": "normal",
+      "origin": "historical-regression",
+      "ruleVersion": "kr-hlpa-art7-2-2020-2026",
+      "sourceRefs": [
+        "S1",
+        "kr-wolse-convert/tools/verify.mjs"
+      ],
+      "input": {
+        "mode": "w2j",
+        "jeonseDepositKrw": "300000000",
+        "wolseDepositKrw": "50000000",
+        "monthlyRentKrw": "1000000",
+        "refJeonseKrw": "300000000",
+        "bokBaseRatePct": "3.25",
+        "convRatePct": "5.00",
+        "loanRatePct": "3.80"
+      },
+      "expected": {
+        "equivJeonseKrw": "290000000",
+        "actualRateBps": "480",
+        "capExceeded": false,
+        "hasRateAudit": true
+      },
+      "derivation": [
+        "Equivalent Jeonse = 50,000,000 + (1,000,000 * 12 / 0.05) = 290,000,000 KRW",
+        "Implied rate against 300M ref = (1,000,000 * 12) / 250,000,000 = 4.80% (480 bps) <= 5.25%"
+      ]
+    },
+    {
+      "id": "KR-W2J-OVER-CAP-120MAN",
+      "kind": "boundary",
+      "origin": "historical-regression",
+      "ruleVersion": "kr-hlpa-art7-2-2020-2026",
+      "sourceRefs": [
+        "S1",
+        "kr-wolse-convert/tools/verify.mjs"
+      ],
+      "input": {
+        "mode": "w2j",
+        "jeonseDepositKrw": "300000000",
+        "wolseDepositKrw": "50000000",
+        "monthlyRentKrw": "1200000",
+        "refJeonseKrw": "300000000",
+        "bokBaseRatePct": "3.25",
+        "convRatePct": "5.25",
+        "loanRatePct": "3.80"
+      },
+      "expected": {
+        "actualRateBps": "576",
+        "capMonthlyRentKrw": "1093750",
+        "excessMonthlyKrw": "106250",
+        "capExceeded": true,
+        "hasRateAudit": true
+      },
+      "derivation": [
+        "Implied rate = (1,200,000 * 12) / 250,000,000 = 5.76% (576 bps) > 5.25%",
+        "Excess monthly rent = 1,200,000 - 1,093,750 = 106,250 KRW/mo"
+      ]
+    },
+    {
+      "id": "KR-W2J-ZERO-CONV-RATE",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "kr-hlpa-art7-2-2020-2026",
+      "sourceRefs": [
+        "S1"
+      ],
+      "input": {
+        "mode": "w2j",
+        "jeonseDepositKrw": "300000000",
+        "wolseDepositKrw": "50000000",
+        "monthlyRentKrw": "1000000",
+        "refJeonseKrw": "0",
+        "bokBaseRatePct": "3.25",
+        "convRatePct": "0.00",
+        "loanRatePct": "3.80"
+      },
+      "expected": {
+        "equivJeonseKrw": "50000000",
+        "diffDepositKrw": "0",
+        "capExceeded": false,
+        "hasRateAudit": false,
+        "breakevenRateBps": "0"
+      },
+      "derivation": [
+        "When conversion rate is 0% and no reference Jeonse is provided, equivalent Jeonse falls back to Wolse deposit (50M KRW) without dividing by zero"
+      ]
+    },
+    {
+      "id": "KR-J2W-TIE-WITHIN-500-KRW",
+      "kind": "comparison",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "kr-hlpa-art7-2-2020-2026",
+      "sourceRefs": [
+        "S1"
+      ],
+      "input": {
+        "mode": "j2w",
+        "jeonseDepositKrw": "300000000",
+        "wolseDepositKrw": "50000000",
+        "monthlyRentKrw": "1100000",
+        "refJeonseKrw": "300000000",
+        "bokBaseRatePct": "3.25",
+        "convRatePct": "5.25",
+        "loanRatePct": "5.25"
+      },
+      "expected": {
+        "loanMonthlyCostKrw": "1093750",
+        "wolseMonthlyCostKrw": "1093750",
+        "monthlySavingsKrw": "0",
+        "cheaperCode": "tie"
+      },
+      "derivation": [
+        "When loan rate equals conversion rate (5.25%), loan interest (1,093,750 KRW) equals Wolse rent (1,093,750 KRW) -> tie"
+      ]
+    }
+  ],
+  "r230Probes": {
+    "amount": {
+      "basis": "KR-WOLSE-AMOUNT-001: Whole non-negative KRW deposit up to 100,000,000,000 rejecting fractions, negatives, and grouping",
+      "digits": 0,
+      "decimal": ".",
+      "allowGrouping": false,
+      "signed": false,
+      "empty": null,
+      "zero": 0,
+      "max": "100000000000",
+      "grouped": [
+        "300,000,000",
+        null
+      ],
+      "extra": [
+        [
+          "300000000",
+          300000000
+        ],
+        [
+          "1000.5",
+          null
+        ],
+        [
+          "-1",
+          null
+        ],
+        [
+          "100000000000",
+          100000000000
+        ],
+        [
+          "100000000001",
+          null
+        ]
+      ]
+    },
+    "fields": {
+      "jeonseDepositField": {
+        "basis": "KR-WOLSE-FIELD-JEONSE-001: Invalid jeonseDepositKrw retracts resultMonthlyRentKrw and recovers cleanly",
+        "field": "jeonseDepositKrw",
+        "outputId": "resultMonthlyRentKrw",
+        "valid": [
+          "300000000",
+          1093750
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "-1",
+            null
+          ],
+          [
+            "100.5",
+            null
+          ],
+          [
+            "300,000,000",
+            null
+          ],
+          [
+            "100000000001",
+            null
+          ],
+          [
+            "50000000",
+            0
+          ],
+          [
+            "300000000",
+            1093750
+          ]
+        ]
+      },
+      "bokBaseRateField": {
+        "basis": "KR-WOLSE-FIELD-BOK-001: Invalid bokBaseRatePct retracts statutoryCapBps and recovers cleanly",
+        "field": "bokBaseRatePct",
+        "outputId": "statutoryCapBps",
+        "valid": [
+          "3.25",
+          525
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "-0.25",
+            null
+          ],
+          [
+            "3.255",
+            null
+          ],
+          [
+            "20.01",
+            null
+          ],
+          [
+            "0",
+            200
+          ],
+          [
+            "9.00",
+            1000
+          ],
+          [
+            "3.25",
+            525
+          ]
+        ]
+      }
+    },
+    "boundaries": {
+      "statutoryCapCeilingBoundary": {
+        "basis": "KR-HLPA-DECREE9-10PCT-CAP: Statutory cap equals min(BOK + 2.00%, 10.00%) across 8.00% threshold",
+        "field": "bokBaseRatePct",
+        "outputId": "statutoryCapBps",
+        "before": [
+          {
+            "bokBaseRatePct": "7.99"
+          },
+          999
+        ],
+        "at": [
+          {
+            "bokBaseRatePct": "8.00"
+          },
+          1000
+        ],
+        "after": [
+          {
+            "bokBaseRatePct": "8.01"
+          },
+          1000
+        ]
+      },
+      "capExceededBoundary": {
+        "basis": "KR-HLPA-DECREE9-EXCEED-BOUNDARY: Conversion rate exceeding statutory cap triggers capExceeded strictly above 5.25%",
+        "field": "convRatePct",
+        "outputId": "capExceeded",
+        "before": [
+          {
+            "bokBaseRatePct": "3.25",
+            "convRatePct": "5.24"
+          },
+          false
+        ],
+        "at": [
+          {
+            "bokBaseRatePct": "3.25",
+            "convRatePct": "5.25"
+          },
+          false
+        ],
+        "after": [
+          {
+            "bokBaseRatePct": "3.25",
+            "convRatePct": "5.26"
+          },
+          true
+        ]
+      }
+    },
+    "comparisons": {
+      "loanVsWolseComparison": {
+        "basis": "KR-WOLSE-COMPARE-001: Compare monthly Jeonse loan interest vs. Wolse rent across cheaper Jeonse, tie, and cheaper Wolse",
+        "field": "loanRatePct",
+        "outputId": "loanVsWolseComparison",
+        "quotes": [
+          {
+            "input": {
+              "loanRatePct": "3.80"
+            },
+            "totals": [
+              791667,
+              1093750
+            ]
+          },
+          {
+            "input": {
+              "loanRatePct": "5.25"
+            },
+            "totals": [
+              1093750,
+              1093750
+            ]
+          },
+          {
+            "input": {
+              "loanRatePct": "6.20"
+            },
+            "totals": [
+              1291667,
+              1093750
+            ]
+          }
+        ]
+      }
+    }
+  }
+}
