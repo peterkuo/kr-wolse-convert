@@ -87,7 +87,8 @@ const messages = {
     "errorNotice": "예기치 않은 오류가 발생했습니다. 설정을 초기화해 복구할 수 있습니다.",
     "errorRecover": "초기화 후 새로고침",
     "lawReviewDue": "※ 법규 검토 예정일({date})이 지났습니다. 계산은 계속 사용할 수 있으나, 최신 법령과 한국은행 기준금리를 확인해 주세요.",
-    "storageConflict": "다른 탭에서 설정이 변경되어 덮어쓰기를 중단했습니다. 새로고침해 최신 값을 확인하세요."
+    "storageConflict": "다른 탭에서 설정이 변경되어 덮어쓰기를 중단했습니다. 새로고침해 최신 값을 확인하세요.",
+    "shareApp": "이 앱 공유하기"
   },
   "en": {
     "name": "English",
@@ -173,7 +174,8 @@ const messages = {
     "errorNotice": "An unexpected error occurred. Reset saved settings to recover.",
     "errorRecover": "Reset & Reload",
     "lawReviewDue": "※ Statutory review date ({date}) has passed. Calculations remain open; please verify current legislation and the BOK base rate.",
-    "storageConflict": "Settings were changed in another tab. Refresh to avoid overwriting newer data."
+    "storageConflict": "Settings were changed in another tab. Refresh to avoid overwriting newer data.",
+    "shareApp": "Share this app"
   }
 };
 
