@@ -606,3 +606,6 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere }
 }
 
 dialog #language { min-height: 44px; max-width: 100%; margin-block: 8px; }
+
+.share-result-bar { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+.share-result-bar button { min-height: 44px; padding: .45rem .9rem; }
